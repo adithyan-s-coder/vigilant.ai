@@ -15,10 +15,12 @@ _BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(_BACKEND_DIR / ".env")
 load_dotenv(_BACKEND_DIR.parent / ".env")
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "mysql+pymysql://root:password@localhost/last_safe_moment"
+_default_db = (
+    "sqlite:////tmp/last_safe_moment.db"
+    if os.getenv("VERCEL")
+    else "mysql+pymysql://root:password@localhost/last_safe_moment"
 )
+DATABASE_URL = os.getenv("DATABASE_URL") or _default_db
 
 # Fallback so the app is runnable out-of-the-box during evaluation without
 # requiring a live MySQL server. In real deployment, DATABASE_URL should

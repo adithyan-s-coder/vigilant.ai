@@ -6,7 +6,7 @@ Run with (from inside backend/):
 """
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 import os
 import sys
@@ -51,8 +51,23 @@ async def disable_static_cache(request: Request, call_next):
 
 @app.on_event("startup")
 def on_startup():
-    Base.metadata.create_all(bind=engine)
-    logger.info("Database tables ensured.")
+    try:
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database tables ensured.")
+        if os.getenv("VERCEL") and str(engine.url).startswith("sqlite"):
+            from database import SessionLocal
+            db = SessionLocal()
+            try:
+                has_user = db.query(models.User).first() is not None
+                has_asset = db.query(models.Asset).first() is not None
+            finally:
+                db.close()
+            if not has_user and not has_asset:
+                import seed as seed_mod
+                seed_mod.seed()
+                logger.info("Demo data seeded on serverless SQLite DB.")
+    except Exception:
+        logger.exception("Database initialization failed during startup.")
 
 
 # Never leak raw stack traces to the client (spec section 45).
@@ -81,6 +96,11 @@ app.include_router(settings.router)
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "service": "vigilant-ai-engine"}
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect():
+    return RedirectResponse(url="/login.html")
 
 
 # Serve the plain HTML/CSS/JS frontend directly from FastAPI so the whole
