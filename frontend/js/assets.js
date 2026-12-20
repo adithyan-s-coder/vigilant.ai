@@ -29,11 +29,11 @@ function renderAssetsPage(){
     <div class="card">
       <div class="filter-bar">
         <input class="form-control search-input" id="asset-search" placeholder="Search machines...">
-        <select class="form-control" id="risk-filter" style="max-width:160px">
+        <select class="form-control filter-select" id="risk-filter">
           <option value="">All risk levels</option>
           <option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option>
         </select>
-        <select class="form-control" id="status-filter" style="max-width:180px">
+        <select class="form-control filter-select" id="status-filter">
           <option value="">All statuses</option>
           <option>Stable</option><option>Mild deterioration</option><option>Gradual deterioration</option><option>Rapid deterioration</option>
         </select>

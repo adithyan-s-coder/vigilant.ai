@@ -219,6 +219,7 @@ function renderShell(activeHref, pageTitle){
   const initials = (user.name || "U").split(" ").map(s=>s[0]).slice(0,2).join("").toUpperCase();
 
   document.getElementById("app-shell").innerHTML = `
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-title">
@@ -246,7 +247,7 @@ function renderShell(activeHref, pageTitle){
     </aside>
     <div class="main">
       <div class="topbar">
-        <div style="display:flex;align-items:center;gap:12px">
+        <div class="topbar-left">
           <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu"><i class="fa-solid fa-bars"></i></button>
           <h1>${escHtml(pageTitle)}</h1>
         </div>
@@ -268,7 +269,7 @@ function renderShell(activeHref, pageTitle){
             <div id="bell-popover-body"><div style="font-size:12px;color:var(--text-muted)">Loading alerts...</div></div>
           </div>
 
-          <div class="top-popover" id="account-popover" style="width:240px">
+          <div class="top-popover top-popover-sm" id="account-popover">
             <div class="top-popover-head">
               <span>Account</span>
             </div>
@@ -292,9 +293,22 @@ function renderShell(activeHref, pageTitle){
   document.getElementById("logout-btn").addEventListener("click", doLogout);
   document.getElementById("acct-pop-logout").addEventListener("click", doLogout);
 
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebar-backdrop");
   const toggle = document.getElementById("menu-toggle");
+  function setDrawer(open){
+    if (!sidebar) return;
+    sidebar.classList.toggle("open", open);
+    if (backdrop) backdrop.classList.toggle("open", open);
+  }
   if (toggle){
-    toggle.addEventListener("click", () => document.getElementById("sidebar").classList.toggle("open"));
+    toggle.addEventListener("click", () => setDrawer(!sidebar.classList.contains("open")));
+  }
+  if (backdrop){
+    backdrop.addEventListener("click", () => setDrawer(false));
+  }
+  if (sidebar){
+    sidebar.querySelectorAll(".nav a").forEach(a => a.addEventListener("click", () => setDrawer(false)));
   }
 
   const bellBtn = document.getElementById("bell-btn");

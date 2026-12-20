@@ -29,7 +29,7 @@ function renderDetail(a){
         <div class="section-title">${info.name}</div>
         <div class="section-sub" style="margin-bottom:0">${info.machine_id} · ${info.type} · ${info.location || 'Unspecified location'}</div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span class="pill pill-${riskClass(risk)}">${risk} RISK</span>
         <a href="maintenance.html?machine_id=${encodeURIComponent(info.machine_id)}" class="btn btn-primary btn-sm">
           <i class="fa-solid fa-screwdriver-wrench"></i> Schedule Maintenance

@@ -5,7 +5,7 @@ function initDataPage(){
       <div class="card">
         <div class="card-title">Upload Sensor CSV</div>
         <div class="section-sub">Upload historical or new sensor readings for processing. Required columns:</div>
-        <div class="card" style="background:var(--navy-800);font-family:monospace;font-size:12px;margin-bottom:16px;overflow-x:auto;white-space:nowrap">
+        <div class="card csv-cols-box">
           timestamp, machine_id, temperature, vibration, current, load, operating_hours
         </div>
         <div class="form-group">

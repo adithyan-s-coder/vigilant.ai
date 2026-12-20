@@ -68,9 +68,9 @@ function renderDashboard(data, p){
       <div style="font-size:12.5px;color:var(--text-muted)">
         Three-Clock View: Failure · Cost · Safety (<b style="color:var(--text-primary)">${safetyState}</b>)
       </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <label for="dash-machine-select" style="font-size:12px;color:var(--text-muted)">Focus machine:</label>
-        <select id="dash-machine-select" class="form-control" style="width:auto;min-width:210px;padding:6px 10px;font-size:12.5px">
+      <div class="dash-focus-controls">
+        <label for="dash-machine-select" style="font-size:12px;color:var(--text-muted);white-space:nowrap">Focus machine:</label>
+        <select id="dash-machine-select" class="form-control dash-machine-select">
           ${data.assets.map(a => `<option value="${a.machine_id}" ${a.machine_id === p.machine_id ? 'selected' : ''}>${a.name} (${a.risk_level || 'N/A'})</option>`).join("")}
         </select>
         <a href="asset-detail.html?id=${encodeURIComponent(p.machine_id)}" class="btn btn-secondary btn-sm">Details</a>

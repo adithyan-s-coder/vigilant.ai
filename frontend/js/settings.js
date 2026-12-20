@@ -19,7 +19,7 @@ async function initSettingsPage(){
           </div>
           <div id="delete-acct-confirm" style="display:none;margin-top:14px;padding:12px;border:1px solid var(--cherry);border-radius:var(--radius-sm);background:rgba(200,16,46,.14)">
             <div style="font-size:12.5px;margin-bottom:10px">Delete this account permanently? Once deleted, a new user can register on the login page.</div>
-            <div style="display:flex;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-danger btn-sm" id="confirm-delete-acct-btn">Confirm Delete</button>
               <button class="btn btn-secondary btn-sm" id="cancel-delete-acct-btn">Cancel</button>
             </div>
@@ -40,7 +40,7 @@ async function initSettingsPage(){
         <div class="card">
           <div class="flex-between mb-16">
             <div class="card-title" style="margin-bottom:0">Machine Threshold Settings</div>
-            <select class="form-control" id="set-machine-th" style="width:auto;padding:5px 10px;font-size:12px">
+            <select class="form-control settings-machine-select" id="set-machine-th">
               ${assets.map(a => `<option value="${a.machine_id}">${a.name}</option>`).join("")}
             </select>
           </div>
@@ -55,7 +55,7 @@ async function initSettingsPage(){
         <div class="card">
           <div class="flex-between mb-16">
             <div class="card-title" style="margin-bottom:0">Cost Model Estimates</div>
-            <select class="form-control" id="set-machine-cost" style="width:auto;padding:5px 10px;font-size:12px">
+            <select class="form-control settings-machine-select" id="set-machine-cost">
               ${assets.map(a => `<option value="${a.machine_id}">${a.name}</option>`).join("")}
             </select>
           </div>

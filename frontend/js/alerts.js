@@ -19,7 +19,7 @@ function renderAlertsPage(){
     <div class="card">
       <div class="filter-bar">
         <input class="form-control search-input" id="alert-search" placeholder="Search alerts...">
-        <select class="form-control" id="alert-sev-filter" style="max-width:160px">
+        <select class="form-control filter-select" id="alert-sev-filter">
           <option value="">All severities</option>
           <option>Info</option><option>Warning</option><option>High</option><option>Critical</option>
         </select>
