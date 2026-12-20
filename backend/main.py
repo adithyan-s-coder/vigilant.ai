@@ -54,7 +54,7 @@ def on_startup():
     try:
         Base.metadata.create_all(bind=engine)
         logger.info("Database tables ensured.")
-        if os.getenv("VERCEL") and str(engine.url).startswith("sqlite"):
+        if os.getenv("VERCEL"):
             from database import SessionLocal
             db = SessionLocal()
             try:
@@ -65,7 +65,7 @@ def on_startup():
             if not has_user and not has_asset:
                 import seed as seed_mod
                 seed_mod.seed(create_demo_user=False)
-                logger.info("Demo assets seeded on serverless SQLite DB (no demo user created).")
+                logger.info("Demo assets seeded on empty Vercel DB (no demo user created).")
     except Exception:
         logger.exception("Database initialization failed during startup.")
 

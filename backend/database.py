@@ -20,7 +20,18 @@ _default_db = (
     if os.getenv("VERCEL")
     else "mysql+pymysql://root:password@localhost/last_safe_moment"
 )
-DATABASE_URL = os.getenv("DATABASE_URL") or _default_db
+DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or os.getenv("POSTGRES_URL_NON_POOLING")
+    or _default_db
+)
+# SQLAlchemy 2.x requires explicit driver scheme for Postgres URLs provided by
+# Vercel/Neon/Supabase (which often start with postgres:// or postgresql://).
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 # Fallback so the app is runnable out-of-the-box during evaluation without
 # requiring a live MySQL server. In real deployment, DATABASE_URL should
