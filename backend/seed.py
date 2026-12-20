@@ -71,12 +71,12 @@ def generate_history(asset: models.Asset, profile_key: str, hours: int = 72, bas
     return readings
 
 
-def seed():
+def seed(create_demo_user: bool = True):
     random.seed(42)
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        if not db.query(models.User).filter(models.User.email == "admin@example.com").first():
+        if create_demo_user and not db.query(models.User).filter(models.User.email == "admin@example.com").first():
             db.add(
                 models.User(
                     name="Demo Admin",

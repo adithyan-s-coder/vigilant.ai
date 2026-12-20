@@ -64,8 +64,8 @@ def on_startup():
                 db.close()
             if not has_user and not has_asset:
                 import seed as seed_mod
-                seed_mod.seed()
-                logger.info("Demo data seeded on serverless SQLite DB.")
+                seed_mod.seed(create_demo_user=False)
+                logger.info("Demo assets seeded on serverless SQLite DB (no demo user created).")
     except Exception:
         logger.exception("Database initialization failed during startup.")
 
