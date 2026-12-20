@@ -20,23 +20,34 @@ def get_dashboard(
     if not assets:
         return {"summary": {"total_assets": 0, "risk_counts": {}}, "priority_asset": None, "assets": []}
 
+    asset_map = {a.id: a for a in assets}
+    all_preds = (
+        db.query(models.Prediction)
+        .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
+        .all()
+    )
+    latest_pred_by_asset = {}
+    for p in all_preds:
+        if p.asset_id not in latest_pred_by_asset:
+            latest_pred_by_asset[p.asset_id] = p
+
+    all_iws = (
+        db.query(models.InterventionWindow)
+        .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
+        .all()
+    )
+    latest_iw_by_asset = {}
+    for iw in all_iws:
+        if iw.asset_id not in latest_iw_by_asset:
+            latest_iw_by_asset[iw.asset_id] = iw
+
     asset_summaries = []
     priority_asset = None
     priority_score = -1
 
     for a in assets:
-        latest_pred = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == a.id)
-            .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
-            .first()
-        )
-        latest_iw = (
-            db.query(models.InterventionWindow)
-            .filter(models.InterventionWindow.asset_id == a.id)
-            .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
-            .first()
-        )
+        latest_pred = latest_pred_by_asset.get(a.id)
+        latest_iw = latest_iw_by_asset.get(a.id)
         risk_score = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}.get(
             latest_pred.risk_level if latest_pred else "LOW", 0
         )
@@ -68,13 +79,8 @@ def get_dashboard(
 
     priority_full = None
     if priority_asset:
-        asset_obj = db.query(models.Asset).filter(models.Asset.machine_id == priority_asset["machine_id"]).first()
-        has_pred = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == asset_obj.id)
-            .first()
-            is not None
-        )
+        asset_obj = asset_map[priority_asset["id"]]
+        has_pred = priority_asset["id"] in latest_pred_by_asset
         priority_full = run_full_analysis(db, asset_obj, persist=not has_pred)
 
     return {

@@ -12,15 +12,31 @@ router = APIRouter(prefix="/api/maintenance", tags=["maintenance"])
 @router.get("")
 def list_maintenance(db: Session = Depends(get_db), user=Depends(get_current_user)):
     records = db.query(models.MaintenanceRecord).order_by(models.MaintenanceRecord.created_at.desc()).all()
+    if not records:
+        return []
+    asset_ids = {r.asset_id for r in records if r.asset_id is not None}
+    assets = db.query(models.Asset).filter(models.Asset.id.in_(asset_ids)).all() if asset_ids else []
+    asset_map = {a.id: a for a in assets}
+
+    # Track the most recent scheduled_at date for each asset
+    last_scheduled_by_asset = {}
+    for r in records:
+        if r.asset_id is not None and r.scheduled_at is not None:
+            prev = last_scheduled_by_asset.get(r.asset_id)
+            if prev is None or r.scheduled_at > prev:
+                last_scheduled_by_asset[r.asset_id] = r.scheduled_at
+
     out = []
     for r in records:
-        asset = db.get(models.Asset, r.asset_id)
+        asset = asset_map.get(r.asset_id)
+        last_sched = last_scheduled_by_asset.get(r.asset_id)
         out.append({
             "id": r.id,
             "machine_id": asset.machine_id if asset else None,
             "machine_name": asset.name if asset else None,
             "maintenance_type": r.maintenance_type,
             "scheduled_at": r.scheduled_at.isoformat() if r.scheduled_at else None,
+            "last_scheduled_at": last_sched.isoformat() if last_sched else None,
             "completed_at": r.completed_at.isoformat() if r.completed_at else None,
             "cost": r.cost,
             "downtime_hours": r.downtime_hours,

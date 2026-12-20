@@ -11,9 +11,14 @@ router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 @router.get("")
 def list_alerts(db: Session = Depends(get_db), user=Depends(get_current_user)):
     alerts = db.query(models.Alert).order_by(models.Alert.created_at.desc()).limit(200).all()
+    if not alerts:
+        return []
+    asset_ids = {a.asset_id for a in alerts if a.asset_id is not None}
+    assets = db.query(models.Asset).filter(models.Asset.id.in_(asset_ids)).all() if asset_ids else []
+    asset_map = {a.id: a for a in assets}
     out = []
     for a in alerts:
-        asset = db.get(models.Asset, a.asset_id)
+        asset = asset_map.get(a.asset_id)
         out.append({
             "id": a.id,
             "machine_id": asset.machine_id if asset else None,

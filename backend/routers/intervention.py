@@ -11,22 +11,34 @@ router = APIRouter(prefix="/api/intervention-windows", tags=["intervention-windo
 @router.get("")
 def list_intervention_windows(db: Session = Depends(get_db), user=Depends(get_current_user)):
     assets = db.query(models.Asset).all()
+    if not assets:
+        return []
+    all_iws = (
+        db.query(models.InterventionWindow)
+        .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
+        .all()
+    )
+    latest_iw_by_asset = {}
+    for iw in all_iws:
+        if iw.asset_id not in latest_iw_by_asset:
+            latest_iw_by_asset[iw.asset_id] = iw
+
+    all_preds = (
+        db.query(models.Prediction)
+        .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
+        .all()
+    )
+    latest_pred_by_asset = {}
+    for p in all_preds:
+        if p.asset_id not in latest_pred_by_asset:
+            latest_pred_by_asset[p.asset_id] = p
+
     out = []
     for a in assets:
-        iw = (
-            db.query(models.InterventionWindow)
-            .filter(models.InterventionWindow.asset_id == a.id)
-            .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
-            .first()
-        )
+        iw = latest_iw_by_asset.get(a.id)
         if not iw:
             continue
-        pred = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == a.id)
-            .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
-            .first()
-        )
+        pred = latest_pred_by_asset.get(a.id)
         out.append({
             "machine_id": a.machine_id,
             "name": a.name,

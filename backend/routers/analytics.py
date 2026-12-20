@@ -12,29 +12,27 @@ router = APIRouter(prefix="/api/analytics", tags=["analytics"])
 @router.get("")
 def get_analytics(db: Session = Depends(get_db), user=Depends(get_current_user)):
     assets = db.query(models.Asset).all()
+    all_preds = (
+        db.query(models.Prediction)
+        .order_by(models.Prediction.created_at.asc(), models.Prediction.id.asc())
+        .all()
+    )
+    preds_by_asset = {}
+    for p in all_preds:
+        preds_by_asset.setdefault(p.asset_id, []).append(p)
 
     health_distribution = []
     risk_distribution = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
     health_over_time = {}
 
     for a in assets:
-        latest_pred = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == a.id)
-            .order_by(models.Prediction.created_at.desc())
-            .first()
-        )
-        if latest_pred:
+        preds = preds_by_asset.get(a.id, [])
+        if preds:
+            latest_pred = preds[-1]
             health_distribution.append({"machine_id": a.machine_id, "health_score": latest_pred.health_score})
             if latest_pred.risk_level in risk_distribution:
                 risk_distribution[latest_pred.risk_level] += 1
 
-        preds = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == a.id)
-            .order_by(models.Prediction.created_at.asc())
-            .all()
-        )
         health_over_time[a.machine_id] = [
             {"created_at": p.created_at.isoformat(), "health_score": p.health_score} for p in preds
         ]

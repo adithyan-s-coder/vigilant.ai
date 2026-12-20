@@ -22,20 +22,32 @@ def _resolve_asset(db: Session, machine_id_or_id: str) -> models.Asset:
 @router.get("")
 def list_assets(db: Session = Depends(get_db), user=Depends(get_current_user)):
     assets = db.query(models.Asset).all()
+    if not assets:
+        return []
+    all_preds = (
+        db.query(models.Prediction)
+        .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
+        .all()
+    )
+    latest_pred_by_asset = {}
+    for p in all_preds:
+        if p.asset_id not in latest_pred_by_asset:
+            latest_pred_by_asset[p.asset_id] = p
+
+    all_iws = (
+        db.query(models.InterventionWindow)
+        .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
+        .all()
+    )
+    latest_iw_by_asset = {}
+    for iw in all_iws:
+        if iw.asset_id not in latest_iw_by_asset:
+            latest_iw_by_asset[iw.asset_id] = iw
+
     result = []
     for a in assets:
-        latest_pred = (
-            db.query(models.Prediction)
-            .filter(models.Prediction.asset_id == a.id)
-            .order_by(models.Prediction.created_at.desc(), models.Prediction.id.desc())
-            .first()
-        )
-        latest_iw = (
-            db.query(models.InterventionWindow)
-            .filter(models.InterventionWindow.asset_id == a.id)
-            .order_by(models.InterventionWindow.created_at.desc(), models.InterventionWindow.id.desc())
-            .first()
-        )
+        latest_pred = latest_pred_by_asset.get(a.id)
+        latest_iw = latest_iw_by_asset.get(a.id)
         result.append({
             "id": a.id,
             "machine_id": a.machine_id,

@@ -111,9 +111,19 @@ function initLoginPage(){
       regBtn.disabled = true;
       regBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span class="btn-label">Creating account...</span>';
       try {
-        const data = await Api.register(name, email, password);
-        setSession(data.access_token, { name: data.user_name, email: data.user_email });
-        setTimeout(() => { window.location.href = "dashboard.html"; }, 420);
+        await Api.register(name, email, password);
+        clearSession();
+        switchAuthMode("login");
+        const loginEmail = document.getElementById("email");
+        const loginPw = document.getElementById("password");
+        if (loginEmail) loginEmail.value = email;
+        if (loginPw) loginPw.value = "";
+        okBox.textContent = "Account created successfully! Please sign in with your new email and password.";
+        okBox.style.display = "block";
+        registerForm.reset();
+        regBtn.disabled = false;
+        regBtn.innerHTML = '<span class="btn-label">Create Account</span>';
+        regBtn.classList.remove("signin-anim");
       } catch (err) {
         errBox.textContent = err.message || "Could not create account.";
         errBox.style.display = "block";

@@ -41,25 +41,53 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def disable_static_cache(request: Request, call_next):
+async def static_cache_headers(request: Request, call_next):
     response = await call_next(request)
-    if not request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        response.headers["Pragma"] = "no-cache"
+    path = request.url.path
+    if not path.startswith("/api/"):
+        if path.endswith((".css", ".js", ".svg", ".png", ".jpg", ".woff2")):
+            # Assets use ?v= query strings for cache-busting, so cache them cleanly.
+            response.headers["Cache-Control"] = "public, max-age=3600"
+        else:
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
     return response
 
 
 @app.on_event("startup")
 def on_startup():
     try:
+        if os.getenv("VERCEL"):
+            # Fast single-query check avoids running 10+ DDL checks on every cold start
+            # once the cloud database is already initialized and seeded.
+            from database import SessionLocal
+            try:
+                db = SessionLocal()
+                try:
+                    has_asset = db.query(models.Asset.id).first() is not None
+                    if has_asset:
+                        logger.info("Database already initialized; skipping startup DDL.")
+                        return
+                    has_user = db.query(models.User.id).first() is not None
+                finally:
+                    db.close()
+                if not has_user and not has_asset:
+                    import seed as seed_mod
+                    seed_mod.seed(create_demo_user=False)
+                    logger.info("Demo assets seeded on empty Vercel DB (no demo user created).")
+                return
+            except Exception:
+                # Tables probably don't exist yet — fall through to create_all + seed.
+                pass
+
         Base.metadata.create_all(bind=engine)
         logger.info("Database tables ensured.")
         if os.getenv("VERCEL"):
             from database import SessionLocal
             db = SessionLocal()
             try:
-                has_user = db.query(models.User).first() is not None
-                has_asset = db.query(models.Asset).first() is not None
+                has_user = db.query(models.User.id).first() is not None
+                has_asset = db.query(models.Asset.id).first() is not None
             finally:
                 db.close()
             if not has_user and not has_asset:
