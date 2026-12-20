@@ -65,15 +65,22 @@ async def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
             detail=f"Missing required columns: {', '.join(sorted(missing))}",
         )
 
+    # Load all assets ONCE instead of querying inside every CSV row
+    all_assets = db.query(models.Asset).all()
+    asset_by_machine_id = {a.machine_id: a for a in all_assets}
+    asset_by_id = {a.id: a for a in all_assets}
+
     inserted = 0
     skipped = 0
     errors = []
     touched_asset_ids = set()
+    rows_to_insert = []
+    latest_op_hours = {}
 
     for i, row in enumerate(reader, start=2):
         try:
             machine_id = (row.get("machine_id") or "").strip()
-            asset = db.query(models.Asset).filter(models.Asset.machine_id == machine_id).first()
+            asset = asset_by_machine_id.get(machine_id)
             if not asset:
                 errors.append(f"Row {i}: unknown machine_id '{machine_id}', skipped")
                 skipped += 1
@@ -86,37 +93,39 @@ async def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
             load = _parse_finite(row["load"], "load", 0, 150)
             op_hrs = _parse_finite(row["operating_hours"], "operating_hours", 0)
 
-            reading = models.SensorReading(
-                asset_id=asset.id,
-                timestamp=ts,
-                temperature=temp,
-                vibration=vib,
-                current_amp=cur,
-                load_pct=load,
-                operating_hours=op_hrs,
-            )
-            db.add(reading)
+            rows_to_insert.append({
+                "asset_id": asset.id,
+                "timestamp": ts,
+                "temperature": temp,
+                "vibration": vib,
+                "current_amp": cur,
+                "load_pct": load,
+                "operating_hours": op_hrs,
+                "is_anomaly": 0,
+                "anomaly_score": 0.0,
+            })
+            prev = latest_op_hours.get(asset.id)
+            if prev is None or ts >= prev[0]:
+                latest_op_hours[asset.id] = (ts, op_hrs)
             touched_asset_ids.add(asset.id)
             inserted += 1
         except (ValueError, KeyError, TypeError) as e:
             errors.append(f"Row {i}: invalid data ({e}), skipped")
             skipped += 1
 
+    if rows_to_insert:
+        db.bulk_insert_mappings(models.SensorReading, rows_to_insert)
+    for asset_id in touched_asset_ids:
+        asset = asset_by_id.get(asset_id)
+        if asset and asset_id in latest_op_hours:
+            asset.operating_hours = max(asset.operating_hours or 0, latest_op_hours[asset_id][1])
+            db.add(asset)
     db.commit()
 
     analyzed = []
     for asset_id in touched_asset_ids:
-        asset = db.get(models.Asset, asset_id)
-        latest = (
-            db.query(models.SensorReading)
-            .filter(models.SensorReading.asset_id == asset_id)
-            .order_by(models.SensorReading.timestamp.desc())
-            .first()
-        )
-        if latest and asset:
-            asset.operating_hours = latest.operating_hours
-            db.add(asset)
-            db.commit()
+        asset = asset_by_id.get(asset_id)
+        if asset:
             res = run_full_analysis(db, asset, persist=True)
             if "error" not in res:
                 analyzed.append({

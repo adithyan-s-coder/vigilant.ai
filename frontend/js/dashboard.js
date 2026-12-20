@@ -63,10 +63,16 @@ function renderDashboard(data, p){
     ? `${fmtHours(lsm.intervention_start)} – ${fmtHours(lsm.intervention_end)}`
     : "No action needed";
 
+  const isFailed = (p.health && p.health.health_score <= 15);
+  const heroBadge = isFailed ? "MACHINE FAILED" : "VIGILANT AI";
+  const heroActionText = isFailed
+    ? `<b>MACHINE FAILED:</b> ${p.machine_name} has failed (health ${Math.round(p.health.health_score)}%). Immediate shutdown &amp; emergency repair required.`
+    : `<b>Recommended action:</b> ${p.recommendation.headline}`;
+
   return `
     <div class="flex-between mb-16" style="gap:12px;flex-wrap:wrap">
       <div style="font-size:12.5px;color:var(--text-muted)">
-        Three-Clock View: Failure · Cost · Safety (<b style="color:var(--text-primary)">${safetyState}</b>)
+        Three-Clock View: Failure · Cost · Safety (<b style="color:var(--text-primary)">${isFailed ? "Failed" : safetyState}</b>)
       </div>
       <div class="dash-focus-controls">
         <label for="dash-machine-select" style="font-size:12px;color:var(--text-muted);white-space:nowrap">Focus machine:</label>
@@ -78,18 +84,18 @@ function renderDashboard(data, p){
     </div>
 
     <!-- HERO: VIGILANT AI -->
-    <div class="hero risk-${riskClass(risk).toLowerCase()}">
-      <div class="hero-tag"><i class="fa-solid fa-triangle-exclamation"></i> VIGILANT AI</div>
-      <div class="hero-machine">${p.machine_name} (${p.machine_id}) · Safety Clock: <b>${safetyState}</b></div>
-      <div class="hero-window">${windowLabel}</div>
-      <div class="hero-window-label">Estimated intervention window (all figures are estimates, not guarantees)</div>
+    <div class="hero risk-${isFailed ? 'critical' : riskClass(risk).toLowerCase()}">
+      <div class="hero-tag"><i class="fa-solid ${isFailed ? 'fa-circle-xmark' : 'fa-triangle-exclamation'}"></i> ${heroBadge}</div>
+      <div class="hero-machine">${p.machine_name} (${p.machine_id}) · Safety Clock: <b>${isFailed ? "Failed" : safetyState}</b></div>
+      <div class="hero-window">${isFailed ? "FAILED" : windowLabel}</div>
+      <div class="hero-window-label">${isFailed ? "Machine has entered failure condition — take immediate action" : "Estimated intervention window (all figures are estimates, not guarantees)"}</div>
       <div class="hero-stats">
         <div class="hero-stat"><div class="hs-val">${Math.round(p.health.health_score)}%</div><div class="hs-label">Health</div></div>
-        <div class="hero-stat"><div class="hs-val"><span class="pill pill-${riskClass(risk)}">${risk}</span></div><div class="hs-label">Risk Level</div></div>
+        <div class="hero-stat"><div class="hs-val"><span class="pill pill-${isFailed ? 'critical' : riskClass(risk)}">${isFailed ? 'FAILURE' : risk}</span></div><div class="hs-label">Risk Level</div></div>
         <div class="hero-stat"><div class="hs-val">${lsm.confidence}%</div><div class="hs-label">Confidence</div></div>
         <div class="hero-stat"><div class="hs-val">${fmtHours(p.critical_time.estimated_critical_time_hours)}</div><div class="hs-label">Est. Critical Time</div></div>
       </div>
-      <div class="hero-action"><b>Recommended action:</b> ${p.recommendation.headline}</div>
+      <div class="hero-action">${heroActionText}</div>
     </div>
 
     <!-- TIMELINE -->

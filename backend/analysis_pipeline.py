@@ -57,16 +57,20 @@ def _thresholds_dict(asset: "models.Asset") -> Dict:
 
 def run_full_analysis(db: Session, asset: "models.Asset", persist: bool = True) -> Dict:
     """
-    Runs the entire pipeline for one asset using its stored sensor_readings.
-    When persist=True, updates anomaly flags on sensor_readings and stores a
-    new Prediction, InterventionWindow, and (if HIGH/CRITICAL) Alert.
+    Runs the entire pipeline for one asset using its latest sensor_readings.
+    When persist=True, batch-updates changed anomaly flags and stores a new
+    Prediction, InterventionWindow, and stage-based Alert
+    (Warning -> Intervention Window -> Critical -> Failure).
     """
+    # Cap fetch to the latest 200 readings so ML stays fast over remote cloud DBs.
     readings = (
         db.query(models.SensorReading)
         .filter(models.SensorReading.asset_id == asset.id)
-        .order_by(models.SensorReading.timestamp.asc())
+        .order_by(models.SensorReading.timestamp.desc())
+        .limit(200)
         .all()
     )
+    readings.reverse()
     data = _readings_to_dicts(readings)
 
     if not data:
@@ -75,9 +79,14 @@ def run_full_analysis(db: Session, asset: "models.Asset", persist: bool = True) 
     # 1. Anomaly detection across the machine's readings
     anomaly_flagged = detect_anomalies(data)
     if persist:
+        changed_rows = []
         for orm_row, flagged in zip(readings, anomaly_flagged):
-            orm_row.is_anomaly = 1 if flagged.get("is_anomaly") else 0
-            orm_row.anomaly_score = float(flagged.get("anomaly_score", 0.0))
+            new_flag = 1 if flagged.get("is_anomaly") else 0
+            new_score = float(flagged.get("anomaly_score", 0.0))
+            if (orm_row.is_anomaly or 0) != new_flag or abs((orm_row.anomaly_score or 0.0) - new_score) > 1e-4:
+                changed_rows.append({"id": orm_row.id, "is_anomaly": new_flag, "anomaly_score": new_score})
+        if changed_rows:
+            db.bulk_update_mappings(models.SensorReading, changed_rows)
 
     window = anomaly_flagged[-50:] if len(anomaly_flagged) > 50 else anomaly_flagged
     anomaly_summary = latest_anomaly_summary(window)
@@ -190,13 +199,50 @@ def run_full_analysis(db: Session, asset: "models.Asset", persist: bool = True) 
             )
             db.add(iw)
 
-        asset.status = deterioration["deterioration_label"]
+        asset.status = "Machine Failed" if health_score <= 15 else deterioration["deterioration_label"]
         db.add(asset)
 
-        if risk["risk_level"] in ("HIGH", "CRITICAL"):
-            sev = "Critical" if risk["risk_level"] == "CRITICAL" else "High"
+        # Stage-aware alert escalation after Warning:
+        # Warning -> Intervention Window (High) -> Critical -> Failure
+        crit_hrs = rul["estimated_critical_time_hours"]
+        iw_start = lsm["intervention_start"]
+        iw_end = lsm["intervention_end"]
+        alert_spec = None
+        if health_score <= 15 or (risk["risk_level"] == "CRITICAL" and crit_hrs is not None and crit_hrs <= 0 and health_score <= 25):
+            alert_spec = (
+                "Failure",
+                f"MACHINE FAILED — {asset.name} ({asset.machine_id}) has failed",
+                f"Machine {asset.name} is failing/failed (health {round(health_score)}%). Immediate shutdown and emergency repair required.",
+            )
+        elif risk["risk_level"] == "CRITICAL":
+            alert_spec = (
+                "Critical",
+                f"CRITICAL — {asset.name} ({asset.machine_id}) entered CRITICAL stage",
+                action["headline"],
+            )
+        elif risk["risk_level"] == "HIGH" or (
+            risk["risk_level"] == "MEDIUM" and iw_start is not None and iw_start <= 48
+        ):
+            win_txt = (
+                f"act between {round(iw_start, 1)}h – {round(iw_end, 1)}h"
+                if iw_start is not None else "immediate scheduling advised"
+            )
+            alert_spec = (
+                "High",
+                f"INTERVENTION WINDOW — {asset.name} ({asset.machine_id}) ({win_txt})",
+                action["headline"],
+            )
+        elif risk["risk_level"] == "MEDIUM":
+            alert_spec = (
+                "Warning",
+                f"WARNING — {asset.name} ({asset.machine_id}) shows deterioration",
+                action["headline"],
+            )
+
+        if alert_spec:
+            sev, alert_title, alert_msg = alert_spec
             existing_unread = (
-                db.query(models.Alert)
+                db.query(models.Alert.id)
                 .filter(
                     models.Alert.asset_id == asset.id,
                     models.Alert.severity == sev,
@@ -205,16 +251,15 @@ def run_full_analysis(db: Session, asset: "models.Asset", persist: bool = True) 
                 .first()
             )
             if not existing_unread:
-                alert_title = f"{risk['risk_level']} RISK — {asset.name} entering intervention window"
                 db.add(
                     models.Alert(
                         asset_id=asset.id,
                         severity=sev,
                         title=alert_title,
-                        message=action["headline"],
+                        message=alert_msg,
                     )
                 )
-                if risk["risk_level"] == "CRITICAL":
+                if sev in ("Critical", "Failure"):
                     target_user = db.query(models.User).first()
                     if target_user:
                         send_critical_email_alert(
@@ -224,7 +269,7 @@ def run_full_analysis(db: Session, asset: "models.Asset", persist: bool = True) 
                             machine_id=asset.machine_id,
                             health_score=health_score,
                             window_summary=lsm["recommendation_summary"],
-                            recommendation_headline=action["headline"],
+                            recommendation_headline=alert_msg,
                         )
 
         db.commit()

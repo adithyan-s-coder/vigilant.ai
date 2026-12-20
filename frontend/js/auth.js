@@ -403,13 +403,13 @@ function notifyCriticalAlerts(alerts){
   let changed = false;
 
   for (const a of (alerts || [])){
-    if (a.severity === "Critical" && !a.is_read && !seenSet.has(a.id)){
+    if (["Failure", "Critical", "High"].includes(a.severity) && !a.is_read && !seenSet.has(a.id)){
       seenSet.add(a.id);
       changed = true;
-      const title = a.title || "CRITICAL Machine Alert";
+      const title = a.title || (a.severity === "Failure" ? "MACHINE FAILED" : "CRITICAL Machine Alert");
       const opts = {
-        body: a.message || "Machine entered CRITICAL stage. Open alerts to review.",
-        tag: `lsm-critical-${a.id}`,
+        body: a.message || "Machine requires attention. Open alerts to review.",
+        tag: `lsm-${(a.severity || "alert").toLowerCase()}-${a.id}`,
         data: { url: "/alerts.html" },
       };
       if (SW_REG && SW_REG.showNotification){
