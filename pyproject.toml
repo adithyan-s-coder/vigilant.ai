@@ -1,2 +1,21 @@
+[project]
+name = "vigilant-ai-engine"
+version = "1.0.0"
+description = "Predictive-maintenance decision-support platform"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.111.0",
+    "pydantic[email]>=2.7.4",
+    "email-validator>=2.1.0",
+    "SQLAlchemy>=2.0.31",
+    "PyMySQL>=1.1.1",
+    "python-dotenv>=1.0.0",
+    "numpy>=1.26.4",
+    "scikit-learn>=1.5.0",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib>=1.7.4",
+    "python-multipart>=0.0.9",
+]
+
 [tool.vercel]
 entrypoint = "backend.main:app"
